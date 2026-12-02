@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue list component</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gray-0:#f8f9fa; --gray-1:#f1f3f5; --gray-2:#e9ecef; --gray-3:#dee2e6; --gray-5:#ced4da; --gray-6:#868e96; --gray-7:#495057; --gray-8:#343a40; --gray-9:#212529;
+  --border-default:#dee2e6;
+  --blue-0:#e7f5ff; --blue-6:#228be6; --blue-7:#1c7ed6;
+  --orange-8:#e8590c; --yellow-8:#f08c00; --amber:#f59f00;
+  --teal-7:#0ca678; --teal-8:#099268;
+  --violet-6:#7950f2;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{ box-sizing:border-box; }
+html,body{ margin:0; min-height:100%; }
+body{ font-family:'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color:var(--gray-9); background:var(--gray-1); -webkit-font-smoothing:antialiased; }
+p,h1,h2,h3{ margin:0; }
+button{ font-family:inherit; cursor:pointer; }
+.ic{ display:inline-block; flex:none; fill:currentColor; }
+[hidden]{ display:none !important; }
+
+/* the stage: a gray page with the component centred near the top */
+.stage{ min-height:100vh; display:flex; justify-content:center; align-items:flex-start; padding:72px 24px 96px; }
+.stage-in{ width:100%; max-width:952px; }
+
+.btn{ height:32px; padding:0 16px; display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#fff; border:1px solid var(--border-default); border-radius:8px; font:400 14px/20px 'Inter', sans-serif; color:var(--gray-9); white-space:nowrap; transition:background .15s, border-color .15s, color .15s; }
+.btn:hover{ background:var(--gray-0); }
+.btn.primary{ background:var(--blue-6); border-color:var(--blue-6); color:#fff; }
+.btn.primary:hover{ background:var(--blue-7); border-color:var(--blue-7); }
+.btn:disabled{ cursor:not-allowed; }
+.btn.primary:disabled{ background:#adb5bd; border-color:#adb5bd; color:#fff; }
+
+.btn:focus-visible, .iss-head:focus-visible, .pnl-edit:focus-visible{ outline:2px solid rgba(34,139,230,.45); outline-offset:2px; }
+/* ───────────── Issue list (the pattern under test) ───────────── */
+.iss-card{ background:#fff; border:0; border-radius:8px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.05); }
+.iss-count{ height:23px; margin-bottom:2px; display:flex; align-items:center; gap:6px; font:400 12px/18px 'Inter', sans-serif; color:#868e96; }
+.iss-count .txt{ display:inline-block; transition:opacity .16s ease, transform .22s var(--ease); }
+.iss-count .txt.out{ opacity:0; transform:translateY(-6px); }
+.iss-count .txt.in{ opacity:0; transform:translateY(6px); transition:none; }
+.iss-card.all-done .iss-count{ color:var(--teal-7); font-weight:500; }
+.iss-list{ display:flex; flex-direction:column; }
+.iss{ border-bottom:1px solid var(--gray-1); }
+.iss:last-child{ border-bottom:0; }
+.iss-head{ width:100%; display:flex; align-items:center; gap:8px; padding:8px 0; background:none; border:0; border-radius:4px; text-align:left; font:400 14px/20px 'Inter', sans-serif; color:var(--gray-8); }
+.iss-head:hover .iss-title{ color:#000; }
+.iss-title{ flex:1; min-width:0; display:block; transition:opacity .16s ease, transform .22s var(--ease), color .15s; }
+.iss-title.out{ opacity:0; transform:translateY(-3px); }
+.iss-title.in{ opacity:0; transform:translateY(3px); transition:none; }
+.iss-chev{ color:var(--gray-6); transition:transform .35s var(--ease), color .15s; }
+.iss.open .iss-chev{ transform:rotate(180deg); }
+.iss-head:hover .iss-chev{ color:var(--gray-8); }
+
+/* status icon: dotted (waiting) → orange ring (needs you) → teal check (done) */
+.iss-ic{ position:relative; width:16px; height:16px; flex:none; }
+.iss-ic svg{ position:absolute; inset:0; width:16px; height:16px; transition:opacity .25s ease, transform .4s var(--ease); }
+.iss-ic .i-dot{ color:#adb5bd; opacity:1; }
+.iss-ic .i-ring{ color:var(--amber); opacity:0; transform:scale(.55) rotate(-90deg); }
+.iss-ic .i-chk{ color:var(--teal-7); opacity:0; transform:scale(.55); }
+.iss.open:not(.done) .i-dot{ opacity:0; transform:scale(.8); }
+.iss.open:not(.done) .i-ring{ opacity:1; transform:none; }
+.iss.done .i-dot, .iss.done .i-ring{ opacity:0; }
+.iss.done .i-chk{ opacity:1; transform:none; }
+.iss.just-done .i-chk{ animation:chkPop .5s var(--ease); }
+.iss-ic::after{ content:''; position:absolute; inset:-1px; border-radius:50%; border:1.5px solid var(--teal-7); opacity:0; pointer-events:none; }
+.iss.just-done .iss-ic::after{ animation:chkPing .7s ease-out; }
+@keyframes chkPop{ 0%{ transform:scale(.5); } 55%{ transform:scale(1.18); } 100%{ transform:scale(1); } }
+@keyframes chkPing{ 0%{ opacity:.55; transform:scale(.9); } 100%{ opacity:0; transform:scale(2.1); } }
+
+/* collapsible body: animating grid rows avoids measuring heights */
+.iss-body{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .42s var(--ease); }
+.iss.open .iss-body{ grid-template-rows:1fr; }
+.iss-inner{ overflow:hidden; min-height:0; }
+.iss-pad{ padding:8px 24px 16px; opacity:0; transform:translateY(-4px); transition:opacity .25s ease, transform .35s var(--ease); }
+.iss.open .iss-pad{ opacity:1; transform:none; transition-delay:.1s; }
+
+/* a panel is either "needs you" or "confirmed": they share one spot and cross-fade while the stack's height eases between the two */
+.pnl-stack{ position:relative; overflow:hidden; }
+.pnl-wrap{ position:absolute; top:0; left:0; right:0; opacity:0; visibility:hidden; transform:translateY(4px); transition:opacity .22s ease, transform .3s var(--ease), visibility 0s linear .22s; }
+.pnl-in{ min-width:0; }
+.iss:not(.done) .pnl-wrap.needs, .iss.done .pnl-wrap.okw{ position:relative; opacity:1; visibility:visible; transform:none; transition:opacity .26s ease, transform .42s var(--ease), visibility 0s; }
+.pnl{ display:flex; flex-direction:column; gap:16px; padding:16px; border:1px solid rgba(255,194,82,.3); border-radius:8px; background:linear-gradient(to bottom, #fff 41.2%, rgba(255,241,215,.15) 113.28%); }
+.pnl.ok{ gap:8px; border-color:rgba(12,166,120,.4); background:linear-gradient(-3.9128deg, rgba(255,255,255,.1) 61.114%, rgba(12,166,120,.1) 101.48%), #fff; }
+.pnl-k{ font:600 12px/18px 'Inter', sans-serif; color:var(--yellow-8); }
+.pnl.ok .pnl-k{ color:var(--teal-7); }
+.pnl-t{ font:600 14px/20px 'Inter', sans-serif; color:var(--gray-8); }
+.pnl-hd{ display:flex; flex-direction:column; gap:2px; }
+.pnl.row{ flex-direction:row; align-items:center; justify-content:space-between; gap:16px; }
+.pnl.row .pnl-hd{ gap:8px; }
+.pnl-actions{ display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+.res{ display:flex; align-items:center; gap:8px; font:400 14px/20px 'Inter', sans-serif; color:#000; }
+.res-t{ min-width:0; overflow-wrap:anywhere; }
+.pnl-edit{ width:24px; height:24px; margin:-4px 0; display:inline-flex; align-items:center; justify-content:center; padding:0; background:none; border:0; border-radius:4px; color:var(--gray-7); transition:background .15s, color .15s; }
+.pnl-edit:hover{ background:rgba(0,0,0,.05); color:var(--gray-9); }
+
+/* radios */
+.radios{ display:flex; flex-direction:column; gap:12px; }
+.rd{ display:flex; align-items:center; gap:8px; font:400 14px/20px 'Inter', sans-serif; color:#000; cursor:pointer; }
+.rd input{ appearance:none; -webkit-appearance:none; margin:0; width:20px; height:20px; flex:none; display:grid; place-content:center; background:#fff; border:1px solid var(--gray-5); border-radius:50%; transition:background .18s, border-color .18s, box-shadow .18s; cursor:pointer; }
+.rd input::after{ content:''; width:8px; height:8px; border-radius:50%; background:#fff; transform:scale(0); transition:transform .2s var(--ease); }
+.rd input:checked{ background:var(--blue-6); border-color:var(--blue-6); }
+.rd input:checked::after{ transform:scale(1); }
+.rd input:focus-visible{ box-shadow:0 0 0 3px rgba(34,139,230,.3); }
+.rd:hover input:not(:checked){ border-color:var(--gray-6); }
+.manual{ display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .3s var(--ease), opacity .2s ease; }
+.manual.show{ grid-template-rows:1fr; opacity:1; }
+.manual > div{ overflow:hidden; min-height:0; }
+.manual input{ width:100%; max-width:440px; height:36px; margin:12px 0 2px 28px; padding:0 12px; font:400 14px/20px 'Inter', sans-serif; color:#000; background:#fff; border:1px solid var(--border-default); border-radius:8px; outline:0; transition:border-color .15s, box-shadow .15s; }
+.manual input:focus{ border-color:var(--blue-6); box-shadow:0 0 0 3px rgba(34,139,230,.2); }
+
+/* details drawer (eligibility) */
+.det{ display:grid; grid-template-rows:0fr; transition:grid-template-rows .35s var(--ease); }
+.det.show{ grid-template-rows:1fr; }
+.det > div{ overflow:hidden; min-height:0; }
+.det-in{ margin-top:12px; padding:12px; background:#fff; border:1px solid var(--gray-2); border-radius:8px; font:400 12px/18px 'Inter', sans-serif; color:var(--gray-7); display:grid; grid-template-columns:120px 1fr; row-gap:6px; }
+.det-in .k{ color:var(--gray-6); }
+.pnl.col-wrap{ gap:0; }
+
+/* upload */
+.drop{ display:flex; align-items:center; gap:12px; padding:12px 16px; border:1px dashed var(--gray-5); border-radius:8px; background:#fff; color:var(--gray-7); font:400 14px/20px 'Inter', sans-serif; transition:border-color .15s, background .15s; }
+.drop.over{ border-color:var(--blue-6); background:var(--blue-0); }
+.drop svg{ color:var(--gray-6); }
+.spin{ animation:spin .8s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+
+.proto{ position:fixed; left:16px; bottom:16px; z-index:20; height:32px; padding:0 12px; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border-default); border-radius:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); font:400 12px/18px 'Inter', sans-serif; color:var(--gray-7); }
+.proto:hover{ background:var(--gray-0); }
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{ transition:none !important; animation:none !important; } }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-circle-check" viewBox="0 0 16 16"><path fill-rule="evenodd" clip-rule="evenodd" d="M7.99992 2.66668C5.0544 2.66668 2.66659 5.05449 2.66659 8.00001C2.66659 10.9455 5.0544 13.3333 7.99992 13.3333C10.9454 13.3333 13.3333 10.9455 13.3333 8.00001C13.3333 5.05449 10.9454 2.66668 7.99992 2.66668ZM1.33325 8.00001C1.33325 4.31811 4.31802 1.33334 7.99992 1.33334C11.6818 1.33334 14.6666 4.31811 14.6666 8.00001C14.6666 11.6819 11.6818 14.6667 7.99992 14.6667C4.31802 14.6667 1.33325 11.6819 1.33325 8.00001ZM10.4713 6.19527C10.7317 6.45562 10.7317 6.87773 10.4713 7.13808L7.80466 9.80475C7.54431 10.0651 7.1222 10.0651 6.86185 9.80475L5.52851 8.47141C5.26816 8.21106 5.26816 7.78895 5.52851 7.52861C5.78886 7.26826 6.21097 7.26826 6.47132 7.52861L7.33325 8.39053L9.52851 6.19527C9.78886 5.93492 10.211 5.93492 10.4713 6.19527Z"/></symbol>
+    <symbol id="i-circle-dotted" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C12.5523 2 13 2.44772 13 3V3.01C13 3.56228 12.5523 4.01 12 4.01C11.4477 4.01 11 3.56228 11 3.01V3C11 2.44772 11.4477 2 12 2ZM7.5 3.20996C8.05228 3.20996 8.5 3.65768 8.5 4.20996V4.21996C8.5 4.77225 8.05228 5.21996 7.5 5.21996C6.94772 5.21996 6.5 4.77225 6.5 4.21996V4.20996C6.5 3.65768 6.94772 3.20996 7.5 3.20996ZM16.5 3.20996C17.0523 3.20996 17.5 3.65768 17.5 4.20996V4.21996C17.5 4.77225 17.0523 5.21996 16.5 5.21996C15.9477 5.21996 15.5 4.77225 15.5 4.21996V4.20996C15.5 3.65768 15.9477 3.20996 16.5 3.20996ZM4.20996 6.5C4.76225 6.5 5.20996 6.94772 5.20996 7.5V7.51C5.20996 8.06228 4.76225 8.51 4.20996 8.51C3.65768 8.51 3.20996 8.06228 3.20996 7.51V7.5C3.20996 6.94772 3.65768 6.5 4.20996 6.5ZM19.79 6.5C20.3423 6.5 20.79 6.94772 20.79 7.5V7.51C20.79 8.06228 20.3423 8.51 19.79 8.51C19.2378 8.51 18.79 8.06228 18.79 7.51V7.5C18.79 6.94772 19.2378 6.5 19.79 6.5ZM3 11C3.55228 11 4 11.4477 4 12V12.01C4 12.5623 3.55228 13.01 3 13.01C2.44772 13.01 2 12.5623 2 12.01V12C2 11.4477 2.44772 11 3 11ZM21 11C21.5523 11 22 11.4477 22 12V12.01C22 12.5623 21.5523 13.01 21 13.01C20.4477 13.01 20 12.5623 20 12.01V12C20 11.4477 20.4477 11 21 11ZM4.20996 15.5C4.76225 15.5 5.20996 15.9477 5.20996 16.5V16.51C5.20996 17.0623 4.76225 17.51 4.20996 17.51C3.65768 17.51 3.20996 17.0623 3.20996 16.51V16.5C3.20996 15.9477 3.65768 15.5 4.20996 15.5ZM19.79 15.5C20.3423 15.5 20.79 15.9477 20.79 16.5V16.51C20.79 17.0623 20.3423 17.51 19.79 17.51C19.2378 17.51 18.79 17.0623 18.79 16.51V16.5C18.79 15.9477 19.2378 15.5 19.79 15.5ZM7.5 18.79C8.05228 18.79 8.5 19.2378 8.5 19.79V19.8C8.5 20.3523 8.05228 20.8 7.5 20.8C6.94772 20.8 6.5 20.3523 6.5 19.8V19.79C6.5 19.2378 6.94772 18.79 7.5 18.79ZM16.5 18.79C17.0523 18.79 17.5 19.2378 17.5 19.79V19.8C17.5 20.3523 17.0523 20.8 16.5 20.8C15.9477 20.8 15.5 20.3523 15.5 19.8V19.79C15.5 19.2378 15.9477 18.79 16.5 18.79ZM12 20C12.5523 20 13 20.4477 13 21V21.01C13 21.5623 12.5523 22.01 12 22.01C11.4477 22.01 11 21.5623 11 21.01V21C11 20.4477 11.4477 20 12 20Z"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="8" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.29289 8.29289C5.68342 7.90237 6.31658 7.90237 6.70711 8.29289L12 13.5858L17.2929 8.29289C17.6834 7.90237 18.3166 7.90237 18.7071 8.29289C19.0976 8.68342 19.0976 9.31658 18.7071 9.70711L12.7071 15.7071C12.3166 16.0976 11.6834 16.0976 11.2929 15.7071L5.29289 9.70711C4.90237 9.31658 4.90237 8.68342 5.29289 8.29289Z"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M13.7929 4.79295C14.5109 4.07498 15.4846 3.67163 16.5 3.67163C17.5154 3.67163 18.4891 4.07498 19.2071 4.79295C19.9251 5.51092 20.3284 6.4847 20.3284 7.50006C20.3284 8.51542 19.9251 9.48919 19.2071 10.2072L8.70711 20.7072C8.51957 20.8947 8.26522 21.0001 8 21.0001H4C3.44772 21.0001 3 20.5523 3 20.0001V16.0001C3 15.7348 3.10536 15.4805 3.29289 15.293L12.7864 5.79941C12.7886 5.79723 12.7907 5.79506 12.7929 5.79289C12.7951 5.79073 12.7972 5.78858 12.7994 5.78644L13.7929 4.79295ZM13.5 7.91424L5 16.4143V19.0001H7.58579L16.0858 10.5L13.5 7.91424ZM17.5 9.08582L14.9142 6.50003L15.2071 6.20717C15.55 5.86427 16.0151 5.67163 16.5 5.67163C16.9849 5.67163 17.45 5.86427 17.7929 6.20717C18.1358 6.55006 18.3284 7.01513 18.3284 7.50006C18.3284 7.98499 18.1358 8.45006 17.7929 8.79295L17.5 9.08582Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.2927 3.29289C11.6832 2.90237 12.3163 2.90237 12.7069 3.29289L17.7069 8.29289C18.0974 8.68342 18.0974 9.31658 17.7069 9.70711C17.3163 10.0976 16.6832 10.0976 16.2927 9.70711L12.9998 6.41421V16C12.9998 16.5523 12.552 17 11.9998 17C11.4475 17 10.9998 16.5523 10.9998 16V6.41421L7.70687 9.70711C7.31635 10.0976 6.68318 10.0976 6.29266 9.70711C5.90213 9.31658 5.90213 8.68342 6.29266 8.29289L11.2927 3.29289ZM3.99976 16C4.55205 16 4.99976 16.4477 4.99976 17V19C4.99976 19.2652 5.10512 19.5196 5.29266 19.7071C5.48019 19.8946 5.73455 20 5.99976 20H17.9998C18.265 20 18.5193 19.8946 18.7069 19.7071C18.8944 19.5196 18.9998 19.2652 18.9998 19V17C18.9998 16.4477 19.4475 16 19.9998 16C20.552 16 20.9998 16.4477 20.9998 17V19C20.9998 19.7957 20.6837 20.5587 20.1211 21.1213C19.5585 21.6839 18.7954 22 17.9998 22H5.99976C5.20411 22 4.44105 21.6839 3.87844 21.1213C3.31583 20.5587 2.99976 19.7956 2.99976 19V17C2.99976 16.4477 3.44748 16 3.99976 16Z"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.4443 3.6853C8.08879 2.58649 10.0222 2 12 2C12.5523 2 13 2.44772 13 3C13 3.55228 12.5523 4 12 4C10.4178 4 8.87104 4.46919 7.55544 5.34824C6.23985 6.22729 5.21447 7.47672 4.60897 8.93853C4.00347 10.4003 3.84504 12.0089 4.15372 13.5607C4.4624 15.1126 5.22433 16.538 6.34315 17.6569C7.46197 18.7757 8.88743 19.5376 10.4393 19.8463C11.9911 20.155 13.5997 19.9965 15.0615 19.391C16.5233 18.7855 17.7727 17.7602 18.6518 16.4446C19.5308 15.129 20 13.5823 20 12C20 11.4477 20.4477 11 21 11C21.5523 11 22 11.4477 22 12C22 13.9778 21.4135 15.9112 20.3147 17.5557C19.2159 19.2002 17.6541 20.4819 15.8268 21.2388C13.9996 21.9957 11.9889 22.1937 10.0491 21.8079C8.10929 21.422 6.32746 20.4696 4.92894 19.0711C3.53041 17.6725 2.578 15.8907 2.19215 13.9509C1.8063 12.0111 2.00433 10.0004 2.76121 8.17317C3.51809 6.3459 4.79981 4.78412 6.4443 3.6853Z"/></symbol>
+    <symbol id="i-rotate-cw" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.0029 5.03977C10.3004 5.03467 8.65432 5.65025 7.37292 6.77126C6.09152 7.89227 5.2626 9.44187 5.04133 11.13C4.96955 11.6776 4.46744 12.0633 3.91984 11.9915C3.37224 11.9197 2.98651 11.4176 3.05829 10.87C3.34278 8.69962 4.40854 6.70728 6.05605 5.26598C7.70357 3.82468 9.81989 3.03323 12.0089 3.03977C14.1978 3.04632 16.3094 3.85042 17.9483 5.30154C19.5871 6.75267 20.6409 8.75134 20.9125 10.9234C21.184 13.0955 20.6546 15.2921 19.4233 17.102C18.1921 18.9119 16.3434 20.211 14.2234 20.7561C12.1034 21.3013 9.85738 21.0552 7.90577 20.0637C6.79861 19.5013 5.82927 18.7209 5.04981 17.7795V20C5.04981 20.5523 4.60209 21 4.04981 21C3.49752 21 3.04981 20.5523 3.04981 20V15C3.04981 14.4477 3.49752 14 4.04981 14H4.52652C4.54188 13.9996 4.55721 13.9996 4.5725 14H9.04981C9.60209 14 10.0498 14.4477 10.0498 15C10.0498 15.5523 9.60209 16 9.04981 16H6.20991C6.86807 16.9592 7.75989 17.7464 8.81159 18.2806C10.3295 19.0517 12.0764 19.2432 13.7253 18.8192C15.3742 18.3951 16.812 17.3847 17.7697 15.977C18.7273 14.5693 19.1391 12.8609 18.9279 11.1715C18.7167 9.4821 17.8971 7.92757 16.6224 6.79892C15.3477 5.67026 13.7054 5.04486 12.0029 5.03977Z"/></symbol>
+  </defs>
+</svg>
+
+<main class="stage">
+  <div class="stage-in">
+          <section class="iss-card" id="issCard" aria-label="Issues with this case">
+            <div class="iss-count" aria-live="polite"><svg class="ic" id="countChk" width="14" height="14" hidden style="color:var(--teal-7)"><use href="#i-circle-check"/></svg><span class="txt" id="countTxt">3 tasks need review</span></div>
+
+            <div class="iss-list">
+
+              <!-- 1 · Verify insurance information -->
+              <div class="iss open" id="iss-ins">
+                <button class="iss-head" type="button" aria-expanded="true" aria-controls="body-ins" id="head-ins">
+                  <span class="iss-ic" aria-hidden="true"><svg class="ic i-dot"><use href="#i-circle-dotted"/></svg><svg class="ic i-ring"><use href="#i-ring"/></svg><svg class="ic i-chk"><use href="#i-circle-check"/></svg></span>
+                  <span class="iss-title">Verify insurance information</span>
+                  <svg class="ic iss-chev" width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg>
+                </button>
+                <div class="iss-body" id="body-ins" role="region" aria-labelledby="head-ins"><div class="iss-inner"><div class="iss-pad">
+                  <div class="pnl-wrap needs"><div class="pnl-in">
+                    <div class="pnl">
+                      <div class="pnl-hd"><span class="pnl-k">Needs you</span><span class="pnl-t">Select the correct primary insurance</span></div>
+                      <div class="radios" role="radiogroup" aria-label="Primary insurance">
+                        <label class="rd"><input type="radio" name="plan" value="Humana - Florida (Medicaid Replacement - HMO)" checked><span>Humana - Florida (Medicaid Replacement - HMO)</span></label>
+                        <label class="rd"><input type="radio" name="plan" value="Preferred Care Network Of Florida (Medicare Replacement/Advantage - HMO)"><span>Preferred Care Network Of Florida (Medicare Replacement/Advantage - HMO)</span></label>
+                        <div>
+                          <label class="rd"><input type="radio" name="plan" value="__manual"><span>Enter manually</span></label>
+                          <div class="manual" id="manualWrap"><div><input id="manualPlan" type="text" placeholder="Plan name" autocomplete="off" aria-label="Plan name"></div></div>
+                        </div>
+                      </div>
+                      <div class="pnl-actions">
+                        <button class="btn" id="escIns" type="button">Escalate to customer</button>
+                        <button class="btn primary" id="confirmIns" type="button">Confirm</button>
+                      </div>
+                    </div>
+                  </div></div>
+                  <div class="pnl-wrap okw"><div class="pnl-in">
+                    <div class="pnl ok">
+                      <div class="pnl-hd"><span class="pnl-k" data-k>Confirmed</span><span class="pnl-t">Select the correct primary insurance</span></div>
+                      <div class="res"><span>↳</span><span class="res-t" data-res></span><button class="pnl-edit" type="button" aria-label="Change selection" data-edit="ins"><svg class="ic" width="16" height="16"><use href="#i-pencil"/></svg></button></div>
+                    </div>
+                  </div></div>
+                </div></div></div>
+              </div>
+
+              <!-- 2 · Eligibility check -->
+              <div class="iss" id="iss-elig">
+                <button class="iss-head" type="button" aria-expanded="false" aria-controls="body-elig" id="head-elig">
+                  <span class="iss-ic" aria-hidden="true"><svg class="ic i-dot"><use href="#i-circle-dotted"/></svg><svg class="ic i-ring"><use href="#i-ring"/></svg><svg class="ic i-chk"><use href="#i-circle-check"/></svg></span>
+                  <span class="iss-title">Failed eligibility check</span>
+                  <svg class="ic iss-chev" width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg>
+                </button>
+                <div class="iss-body" id="body-elig" role="region" aria-labelledby="head-elig"><div class="iss-inner"><div class="iss-pad">
+                  <div class="pnl-wrap needs"><div class="pnl-in">
+                    <div class="pnl col-wrap" style="padding:16px">
+                      <div class="pnl row" style="border:0;background:none;padding:0">
+                        <div class="pnl-hd"><span class="pnl-k">Needs you</span><span class="pnl-t">Eligibility check failed at 11:00am</span></div>
+                        <div class="pnl-actions">
+                          <button class="btn" id="detBtn" type="button" aria-expanded="false" aria-controls="detBox">Show details</button>
+                          <button class="btn primary" id="runElig" type="button">Run check</button>
+                        </div>
+                      </div>
+                      <div class="det" id="detBox"><div><div class="det-in">
+                        <span class="k">Payer</span><span>Humana - Florida (Medicaid Replacement - HMO)</span>
+                        <span class="k">Response</span><span>AAA*75 · Subscriber/insured not found</span>
+                        <span class="k">Likely cause</span><span>The primary insurance on file didn't match payer records. Re-run after verifying it.</span>
+                        <span class="k">Checked</span><span>11:00am · Stedi</span>
+                      </div></div></div>
+                    </div>
+                  </div></div>
+                  <div class="pnl-wrap okw"><div class="pnl-in">
+                    <div class="pnl ok">
+                      <div class="pnl-hd"><span class="pnl-k" data-k>Confirmed</span><span class="pnl-t">Eligibility check</span></div>
+                      <div class="res"><span>↳</span><span class="res-t" data-res></span><button class="pnl-edit" type="button" aria-label="Re-run the check" data-edit="elig"><svg class="ic" width="16" height="16"><use href="#i-pencil"/></svg></button></div>
+                    </div>
+                  </div></div>
+                </div></div></div>
+              </div>
+
+              <!-- 3 · Encounter summary -->
+              <div class="iss" id="iss-doc">
+                <button class="iss-head" type="button" aria-expanded="false" aria-controls="body-doc" id="head-doc">
+                  <span class="iss-ic" aria-hidden="true"><svg class="ic i-dot"><use href="#i-circle-dotted"/></svg><svg class="ic i-ring"><use href="#i-ring"/></svg><svg class="ic i-chk"><use href="#i-circle-check"/></svg></span>
+                  <span class="iss-title">Upload encounter summary document</span>
+                  <svg class="ic iss-chev" width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg>
+                </button>
+                <div class="iss-body" id="body-doc" role="region" aria-labelledby="head-doc"><div class="iss-inner"><div class="iss-pad">
+                  <div class="pnl-wrap needs"><div class="pnl-in">
+                    <div class="pnl">
+                      <div class="pnl-hd"><span class="pnl-k">Needs you</span><span class="pnl-t">Upload the encounter summary from the most recent visit</span></div>
+                      <div class="drop" id="dropZone"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-upload"/></svg><span>Drop a file here, or choose one from your computer (PDF, up to 10 MB)</span></div>
+                      <div class="pnl-actions">
+                        <button class="btn" id="reqDoc" type="button">Request from provider</button>
+                        <button class="btn primary" id="uploadDoc" type="button">Upload document</button>
+                        <input type="file" id="docFile" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" hidden>
+                      </div>
+                    </div>
+                  </div></div>
+                  <div class="pnl-wrap okw"><div class="pnl-in">
+                    <div class="pnl ok">
+                      <div class="pnl-hd"><span class="pnl-k" data-k>Confirmed</span><span class="pnl-t">Upload the encounter summary from the most recent visit</span></div>
+                      <div class="res"><span>↳</span><span class="res-t" data-res></span><button class="pnl-edit" type="button" aria-label="Replace the document" data-edit="doc"><svg class="ic" width="16" height="16"><use href="#i-pencil"/></svg></button></div>
+                    </div>
+                  </div></div>
+                </div></div></div>
+              </div>
+
+            </div>
+          </section>
+
+  </div>
+</main>
+
+<button class="proto" id="restart" type="button" title="Reset the demo"><svg class="ic" width="14" height="14" aria-hidden="true"><use href="#i-rotate-cw"/></svg>Restart</button>
+
+<script>
+
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const DELAY = 1400;                                   // beat to read the confirmed state before the next issue opens
+  const now = () => new Date().toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }).replace(' ', '').toLowerCase();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const ORDER = ['ins', 'elig', 'doc'];
+  const I = {
+    ins:  { pend:'Verify insurance information',          act:'Verify insurance information',          done:'Verified insurance information' },
+    elig: { pend:'Failed eligibility check',              act:'Re-run eligibility check',              done:'Eligibility check passed' },
+    doc:  { pend:'Upload encounter summary document',     act:'Upload encounter summary document',     done:'Uploaded encounter summary document' },
+  };
+  const S = {};
+  let openId = 'ins', timer = null;
+  ORDER.forEach(id => { S[id] = { done:false, doneTitle:I[id].done }; });
+
+  const el = (id) => $('#iss-' + id);
+  const swapText = (node, text) => {                    // quick fade/slide when a label changes
+    if (node.textContent === text) return;
+    node.classList.add('out');
+    setTimeout(() => { node.textContent = text; node.classList.remove('out'); node.classList.add('in'); void node.offsetWidth; node.classList.remove('in'); }, 150);
+  };
+  const titleOf = (id) => S[id].done ? S[id].doneTitle : (openId === id ? I[id].act : I[id].pend);
+
+  function paint(id, justDone) {
+    const e = el(id), open = openId === id, done = S[id].done;
+    // swapping "Needs you" for "Confirmed" in an issue that stays open: measure, swap in place, then ease the height across
+    const stack = $('.pnl-stack', e);
+    const morph = !!stack && e.classList.contains('open') && open && e.classList.contains('done') !== done && !calm.matches;
+    const h0 = morph ? stack.offsetHeight : 0;
+    e.classList.toggle('open', open); e.classList.toggle('done', done);
+    if (morph) {
+      clearTimeout(stack._t); stack.style.transition = 'none'; stack.style.height = 'auto';
+      const h1 = stack.offsetHeight;
+      if (h0 !== h1) {
+        stack.style.height = h0 + 'px'; void stack.offsetHeight;
+        stack.style.transition = 'height .45s cubic-bezier(.2,.8,.2,1)'; stack.style.height = h1 + 'px';
+        stack._t = setTimeout(() => { stack.style.transition = ''; stack.style.height = ''; }, 480);
+      }
+    }
+    $('.iss-head', e).setAttribute('aria-expanded', String(open));
+    $('.iss-inner', e).inert = !open;                   // keep a closed issue out of the tab order
+    $$('.pnl-wrap', e).forEach(w => { w.inert = w.classList.contains('needs') ? done : !done; });
+    swapText($('.iss-title', e), titleOf(id));
+    if (justDone) { e.classList.remove('just-done'); void e.offsetWidth; e.classList.add('just-done'); setTimeout(() => e.classList.remove('just-done'), 900); }
+  }
+  function count() {
+    const n = ORDER.filter(id => !S[id].done).length;
+    $('#issCard').classList.toggle('all-done', n === 0);
+    $('#countChk').toggleAttribute('hidden', n !== 0);
+    swapText($('#countTxt'), n ? `${n} task${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} review` : 'All tasks reviewed');
+  }
+  const paintAll = (justDone) => { ORDER.forEach(id => paint(id, id === justDone)); count(); };
+
+  function openIssue(id) { clearTimeout(timer); openId = id; paintAll(); }
+  function closeAll() { clearTimeout(timer); openId = null; paintAll(); }
+
+  // an action was performed: show the confirmed state, hold for a beat, then move on to the next issue
+  function resolve(id, { label = 'Confirmed', line, doneTitle }) {
+    const e = el(id);
+    S[id].done = true; S[id].doneTitle = doneTitle || I[id].done;
+    $('[data-k]', e).textContent = label; $('[data-res]', e).textContent = line;
+    paintAll(id);
+    clearTimeout(timer);
+    timer = setTimeout(() => { const next = ORDER.find(x => !S[x].done); next ? openIssue(next) : closeAll(); }, DELAY);
+  }
+  function edit(id) { clearTimeout(timer); S[id].done = false; openId = id; paintAll(); }
+
+  // headers toggle (one open at a time); any manual move cancels the pending auto-advance
+  $$('.iss-head').forEach(h => h.addEventListener('click', () => {
+    const id = h.id.replace('head-', ''); clearTimeout(timer);
+    openId = openId === id ? null : id; paintAll();
+  }));
+  $$('[data-edit]').forEach(b => b.addEventListener('click', () => edit(b.dataset.edit)));
+
+  // 1 · insurance
+  const radios = $$('input[name="plan"]'), manual = $('#manualPlan'), confirmIns = $('#confirmIns');
+  const chosen = () => { const r = radios.find(x => x.checked); return r.value === '__manual' ? manual.value.trim() : r.value; };
+  const syncIns = () => {
+    const isManual = radios.find(x => x.checked).value === '__manual';
+    $('#manualWrap').classList.toggle('show', isManual);
+    confirmIns.disabled = isManual && !manual.value.trim();
+  };
+  radios.forEach(r => r.addEventListener('change', () => { syncIns(); if (r.value === '__manual') setTimeout(() => manual.focus(), 180); }));
+  manual.addEventListener('input', syncIns);
+  manual.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !confirmIns.disabled) confirmIns.click(); });
+  confirmIns.addEventListener('click', () => resolve('ins', { line:chosen() }));
+  $('#escIns').addEventListener('click', () => resolve('ins', { label:'Escalated', line:`Sent to the customer at ${now()} · waiting for a reply`, doneTitle:'Escalated insurance information' }));
+
+  // 2 · eligibility
+  $('#detBtn').addEventListener('click', (e) => {
+    const box = $('#detBox'), show = !box.classList.contains('show');
+    box.classList.toggle('show', show); e.currentTarget.setAttribute('aria-expanded', String(show)); e.currentTarget.textContent = show ? 'Hide details' : 'Show details';
+  });
+  const busy = (btn, on, label) => {
+    if (on) { btn.dataset.l = btn.textContent; btn.disabled = true; btn.innerHTML = `<svg class="ic spin" width="14" height="14" aria-hidden="true"><use href="#i-loader"/></svg>${label}`; }
+    else { btn.disabled = false; btn.textContent = btn.dataset.l || btn.textContent; }
+  };
+  $('#runElig').addEventListener('click', (e) => {
+    const b = e.currentTarget; busy(b, true, 'Checking…');
+    setTimeout(() => { busy(b, false); resolve('elig', { line:`Active coverage · checked at ${now()}` }); }, 1600);
+  });
+
+  // 3 · encounter summary
+  const file = $('#docFile'), drop = $('#dropZone');
+  const take = (f) => {
+    if (!f) return; const b = $('#uploadDoc'); busy(b, true, 'Uploading…');
+    setTimeout(() => {
+      busy(b, false);
+      const kb = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB';
+      resolve('doc', { line:`${f.name} · ${kb}` }); file.value = '';
+    }, 1000);
+  };
+  $('#uploadDoc').addEventListener('click', () => file.click());
+  file.addEventListener('change', () => take(file.files[0]));
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => take(e.dataTransfer.files[0]));
+  drop.addEventListener('click', () => file.click()); drop.style.cursor = 'pointer';
+  $('#reqDoc').addEventListener('click', () => resolve('doc', { label:'Requested', line:`Requested from the provider at ${now()}`, doneTitle:'Requested encounter summary document' }));
+
+  $('#restart').addEventListener('click', () => location.reload());
+
+  // the two panels of an issue live in one stack, so they can swap in place
+  $$('.iss-pad').forEach(pad => {
+    const stack = document.createElement('div'); stack.className = 'pnl-stack';
+    $$('.pnl-wrap', pad).forEach(w => stack.appendChild(w)); pad.appendChild(stack);
+  });
+  ORDER.forEach(id => { $('.iss-title', el(id)).textContent = titleOf(id); });
+  paintAll();
+  $$('.iss-title').forEach((t, i) => { t.textContent = titleOf(ORDER[i]); t.classList.remove('out', 'in'); });
+})();
+
+</script>
+</body>
+</html>
